@@ -1,0 +1,93 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="profile-container" style="max-width: 600px; margin: 40px auto; font-family: Arial, sans-serif;">
+    <h2 style="text-align: center; margin-bottom: 30px;">Your Profile</h2>
+
+    <!-- Avatar -->
+    <div style="text-align: center; margin-bottom: 20px;">
+        <img src="{{ user.avatar or url_for('static', filename='default-avatar.png') }}" 
+             alt="Avatar" 
+             style="width: 100px; height: 100px; border-radius: 50%;">
+    </div>
+
+    <!-- Success/Error Messages -->
+    <div id="message" style="text-align:center; margin-bottom: 20px;"></div>
+
+    <!-- Profile Form -->
+    <form id="profile-form">
+        <div style="margin-bottom: 15px;">
+            <label for="name">Name:</label>
+            <input type="text" id="name" name="name" value="{{ user.name }}" 
+                   style="width: 100%; padding: 8px; box-sizing: border-box;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="email">Email:</label>
+            <input type="email" id="email" name="email" value="{{ user.email }}" 
+                   style="width: 100%; padding: 8px; box-sizing: border-box;">
+        </div>
+
+        <hr style="margin: 20px 0;">
+
+        <div style="margin-bottom: 15px;">
+            <label for="current_password">Current Password:</label>
+            <input type="password" id="current_password" name="current_password" placeholder="Enter current password" 
+                   style="width: 100%; padding: 8px; box-sizing: border-box;">
+        </div>
+
+        <div style="margin-bottom: 15px;">
+            <label for="new_password">New Password:</label>
+            <input type="password" id="new_password" name="new_password" placeholder="Enter new password" 
+                   style="width: 100%; padding: 8px; box-sizing: border-box;">
+            <small style="color: gray;">Leave blank if you don't want to change password</small>
+        </div>
+
+        <button type="submit" style="padding: 10px 20px; background-color: #4CAF50; color:white; border:none; border-radius:5px; cursor:pointer;">
+            Update Profile
+        </button>
+    </form>
+</div>
+
+<script>
+document.getElementById('profile-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const messageDiv = document.getElementById('message');
+    messageDiv.innerHTML = '';
+
+    const data = {
+        name: document.getElementById('name').value.trim(),
+        email: document.getElementById('email').value.trim(),
+        current_password: document.getElementById('current_password').value,
+        new_password: document.getElementById('new_password').value
+    };
+
+    try {
+        const res = await fetch('{{ url_for("profile.update_profile") }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(data)
+        });
+
+        const result = await res.json();
+
+        if (res.ok) {
+            messageDiv.style.color = 'green';
+            messageDiv.textContent = result.message;
+            // Clear password fields
+            document.getElementById('current_password').value = '';
+            document.getElementById('new_password').value = '';
+        } else {
+            messageDiv.style.color = 'red';
+            messageDiv.textContent = result.error;
+        }
+    } catch (err) {
+        messageDiv.style.color = 'red';
+        messageDiv.textContent = 'An unexpected error occurred.';
+    }
+});
+</script>
+{% endblock %}

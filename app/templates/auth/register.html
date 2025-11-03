@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+    <h2 class="auth-title">Create a TaskFlow Account</h2>
+    <form id="register-form" method="POST" action="{{ url_for('auth.register') }}">
+        <div class="form-group">
+            <label for="name">Full Name</label>
+            <input type="text" id="name" name="name" placeholder="Enter full name" required>
+        </div>
+
+        <div class="form-group">
+            <label for="email">Email</label>
+            <input type="email" id="email" name="email" placeholder="Enter email" required>
+        </div>
+
+        <div class="form-group">
+            <label for="username">Username</label>
+            <input type="text" id="username" name="username" placeholder="Choose a username" required>
+        </div>
+
+        <div class="form-group">
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Enter password" required minlength="6">
+        </div>
+
+        <div class="form-group">
+            <label>Gender</label>
+            <select name="gender" class="filter-dropdown">
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+                <option value="other" selected>Other</option>
+            </select>
+        </div>
+
+
+        <button type="submit" class="btn-primary">Register</button>
+
+        <p class="form-text">
+            Already have an account? <a href="{{ url_for('auth.login') }}">Login here</a>
+        </p>
+    </form>
+
+    <div id="register-error" class="form-error"></div>
+    </div>
+</div>
+
+<script>
+document.getElementById('register-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const response = await fetch(form.action, { method: 'POST', body: new FormData(form) });
+    const data = await response.json();
+    const errorContainer = document.getElementById('register-error');
+
+    if (response.ok) {
+        alert("Registration successful! Please log in.");
+        window.location.href = data.redirect;
+    } else {
+        errorContainer.textContent = data.error || "Registration failed!";
+    }
+});
+</script>
+{% endblock %}

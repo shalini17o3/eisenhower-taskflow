@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=production
+      - MYSQL_HOST=db
+      - MYSQL_USER=taskuser
+      - MYSQL_PASSWORD=taskpassword
+      - MYSQL_DB=taskmanager
+    depends_on:
+      - db
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
+  db:
+    image: mysql:8.0
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpassword
+      - MYSQL_DATABASE=taskmanager
+      - MYSQL_USER=taskuser
+      - MYSQL_PASSWORD=taskpassword
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sample_data.sql:/docker-entrypoint-initdb.d/sample_data.sql
+    restart: unless-stopped
+
+volumes:
+  mysql_data:app/

@@ -1,0 +1,233 @@
+{% extends 'base.html' %}
+
+{% block title %}My Tasks | TaskFlow{% endblock %}
+
+{% block content %}
+<section class="tasks-section">
+    <div class="tasks-header">
+        <h1 class="page-title">✨ My Tasks</h1>
+
+        <div class="filter-actions">
+            <select id="filterSelect" class="filter-dropdown" onchange="filterTasks(this.value)">
+                <option value="all" {% if current_filter == 'all' %}selected{% endif %}>All</option>
+                <option value="pending" {% if current_filter == 'pending' %}selected{% endif %}>Pending</option>
+                <option value="completed" {% if current_filter == 'completed' %}selected{% endif %}>Completed</option>
+                <option value="critical" {% if current_filter == 'critical' %}selected{% endif %}>Critical</option>
+            </select>
+
+            <button class="btn-primary" onclick="openCreateModal()">
+                <i class="fas fa-plus"></i> Add Task
+            </button>
+        </div>
+    </div>
+
+    <div class="task-grid">
+        {% if tasks %}
+            {% for task in tasks %}
+            <div class="task-card {% if task.completed %}completed{% endif %}">
+                <div class="task-top">
+                    <h2 class="task-title">{{ task.title }}</h2>
+                    <span class="urgency-badge {{ task.urgency }}">{{ task.urgency|capitalize }}</span>
+                </div>
+
+                <p class="task-desc">{{ task.description or 'No description provided.' }}</p>
+
+                <div class="task-meta">
+                    <div class="meta-item">
+                        <i class="fa-solid fa-clock"></i>
+                        <span>{{ task.due_date.strftime('%b %d, %Y') if task.due_date else 'No due date' }}</span>
+                    </div>
+                    <div class="meta-item">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>{{ task.points }} pts</span>
+                    </div>
+                </div>
+
+                <div class="task-actions">
+                    {% if not task.completed %}
+                    <button class="btn-primary" onclick="completeTask('{{ task.id }}')">
+                        <i class="fa-solid fa-check"></i> Complete
+                    </button>
+                    {% endif %}
+                    <button class="btn-delete" onclick="deleteTask('{{ task.id }}')">
+                        <i class="fa-solid fa-trash"></i>
+                    </button>
+                </div>
+            </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <img src="{{ url_for('static', filename='images/empty.svg') }}" alt="No tasks">
+                <p>No tasks yet — time to create something epic ⚡</p>
+            </div>
+        {% endif %}
+    </div>
+</section>
+
+<!-- 🪄 Modal for Creating Task (starts below navbar) -->
+<div id="createTaskModal" class="modal hidden">
+    <div class="modal-overlay" onclick="closeCreateModal()"></div>
+
+    <div class="modal-content">
+        <span class="close-btn" onclick="closeCreateModal()">&times;</span>
+        <h2>Create New Task</h2>
+
+        <form id="createTaskForm" onsubmit="submitTask(event); return false;">
+            <div class="form-group">
+                <label>Title</label>
+                <input type="text" id="title" placeholder="Enter task title" required>
+            </div>
+
+            <div class="form-group">
+                <label>Description</label>
+                <input type="text" id="description" placeholder="Describe the task..." required>
+                <!-- <textarea id="description" placeholder="Describe the task..."></textarea> -->
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>Urgency</label>
+                    <select id="urgency" class="filter-dropdown">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                        <option value="critical">Critical</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Importance</label>
+                    <select id="importance" class="filter-dropdown">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Due Date</label>
+                <input type="date" id="due_date">
+            </div>
+
+            <div class="form-group">
+                <label>Reward</label>
+                <input type="text" id="reward" placeholder="Optional reward (e.g., coffee break)">
+            </div>
+
+            <button type="submit" class="btn-primary full-width">Create Task 🚀</button>
+        </form>
+    </div>
+</div>
+
+
+<script>
+// 🧭 Filter handler
+function filterTasks(filter) {
+    window.location.href = `?filter=${filter}`;
+}
+
+// 🧩 Get cookie helper
+function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+}
+
+// 🔐 Secure fetch wrapper with CSRF
+async function secureFetch(url, options = {}) {
+    const csrfToken = getCookie('csrf_access_token');
+
+    const headers = {
+        'Content-Type': 'application/json',
+        'X-CSRF-TOKEN': csrfToken || '',
+        ...(options.headers || {})
+    };
+
+    const response = await fetch(url, {
+        ...options,
+        headers,
+        credentials: 'include'
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (data.message) showToast(data.message, 'success');
+    if (data.error) showToast(data.error, 'error');
+
+    return { response, data };
+}
+
+// ✅ Complete a task
+async function completeTask(taskId) {
+    const { response } = await secureFetch(`/tasks/${taskId}/complete`, { method: 'POST' });
+    if (response.ok) location.reload();
+}
+
+// ✅ Delete a task
+async function deleteTask(taskId) {
+    if (!confirm("Delete this task?")) return;
+    const { response } = await secureFetch(`/tasks/${taskId}/delete`, { method: 'DELETE' });
+    if (response.ok) location.reload();
+}
+
+// ✅ Create new task
+async function submitTask(event) {
+    event.preventDefault();
+
+    const payload = {
+        title: document.getElementById('title').value.trim(),
+        description: document.getElementById('description').value.trim(),
+        urgency: document.getElementById('urgency').value,
+        importance: document.getElementById('importance').value,
+        due_date: document.getElementById('due_date').value,
+        reward: document.getElementById('reward').value.trim()
+    };
+
+    const { response } = await secureFetch('/tasks/create', {
+        method: 'POST',
+        body: JSON.stringify(payload)
+    });
+
+    if (response.ok) {
+        closeCreateModal();
+        location.reload();
+    }
+}
+
+// ✅ Modal controls
+function openCreateModal() {
+    const modal = document.getElementById('createTaskModal');
+    modal.classList.remove('hidden');
+    setTimeout(() => modal.classList.add('visible'), 10);
+}
+function closeCreateModal() {
+    const modal = document.getElementById('createTaskModal');
+    modal.classList.remove('visible');
+    setTimeout(() => modal.classList.add('hidden'), 200);
+}
+
+// 🎉 Toast notification
+function showToast(message, type = 'info') {
+    const toast = document.getElementById('toast');
+    toast.textContent = message;
+    toast.className = `toast ${type}`;
+    setTimeout(() => toast.classList.add('show'), 100);
+    setTimeout(() => toast.classList.remove('show'), 3000);
+}
+</script>
+<!-- 🔽 Dropdown Script -->
+<script>
+  document.addEventListener('click', function(e) {
+    const dd = document.querySelector('.profile-dropdown');
+    if (!dd) return;
+    if (!dd.contains(e.target)) dd.classList.remove('open');
+  });
+  document.querySelectorAll('.profile-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const parent = btn.closest('.profile-dropdown');
+      if (parent) parent.classList.toggle('open');
+    });
+  });
+</script>
+{% endblock %}

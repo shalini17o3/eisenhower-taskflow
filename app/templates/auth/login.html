@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+
+<div class="auth-container">
+    <div class="auth-card">
+        <h2 class="auth-title"><span>Login</span> to <span>TaskFlow</span></h2>
+        <form id="login-form" method="POST" action="{{ url_for('auth.login') }}">
+            <div class="form-group">
+                <label for="username">Username or Email</label>
+                <input type="text" id="username" name="username" placeholder="Enter username or email" required>
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" id="password" name="password" placeholder="Enter password" required minlength="6">
+            </div>
+
+            <button type="submit" class="btn-primary">Login</button>
+
+            <p class="form-text">
+                Don't have an account?
+                <a href="{{ url_for('auth.register') }}">Register here</a>
+            </p>
+        </form>
+        <div id="login-error" class="form-error"></div>
+    </div>
+</div>
+
+<script>
+document.getElementById('login-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const form = e.target;
+    const response = await fetch(form.action, {
+        method: 'POST',
+        body: new FormData(form)
+    });
+    const data = await response.json();
+    const errorContainer = document.getElementById('login-error');
+
+    if (response.ok) {
+        localStorage.setItem('access_token', data.access_token);
+        window.location.href = data.redirect;
+    } else {
+        errorContainer.textContent = data.error || "Login failed!";
+    }
+});
+</script>
+{% endblock %}

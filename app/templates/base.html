@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>{% block title %}TaskFlow - Your Productivity Hub{% endblock %}</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+
+{% if not request.path.startswith('/auth') %}
+<!-- Navbar -->
+<nav class="navbar">
+    <div class="nav-container">
+        <div class="nav-logo">
+            <i class="fas fa-tasks"></i>
+            <span>TaskFlow</span>
+        </div>
+
+        <div class="nav-links">
+            <a href="{{ url_for('dashboard.index') }}" class="nav-link">
+                <i class="fas fa-home"></i> Dashboard
+            </a>
+            <a href="{{ url_for('tasks.index') }}" class="nav-link">
+                <i class="fas fa-list-check"></i> Tasks
+            </a>
+            <a href="{{ url_for('matrix.index') }}" class="nav-link">
+                <i class="fas fa-th-large"></i> Matrix
+            </a>           
+
+        </div>
+
+        <div class="nav-profile">
+            <div class="profile-dropdown">
+                <button class="profile-btn">
+                    <img src="{{ user.avatar if user is defined and user.avatar else '/static/images/avatars/other.png' }}" 
+                         alt="Avatar" class="avatar-sm">
+                    <span>{{ user.name if user is defined else 'User' }}</span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div class="dropdown-menu">
+                    <a href="{{ url_for('profile.index') }}" class="dropdown-item">
+                        <i class="fas fa-user"></i> Profile
+                    </a>
+                    <a href="{{ url_for('dashboard.index') }}" class="dropdown-item">
+                        <i class="fas fa-chart-bar"></i> Stats
+                    </a>
+                    <div class="dropdown-divider"></div>
+                    <button onclick="logout()" class="dropdown-item logout-btn">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</nav>
+{% endif %}
+
+<!-- Main Content -->
+<main class="main-content">
+    {% block content %}{% endblock %}
+</main>
+
+<!-- Toast Container -->
+<div id="toast-container" class="toast-container"></div>
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+</body>
+</html>

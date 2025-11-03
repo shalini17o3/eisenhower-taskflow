@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% block title %}Eisenhower Matrix | TaskFlow{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+
+<section class="matrix-page">
+  <div class="matrix-header panel">
+    <div class="matrix-title">
+      <h2>🧩 Eisenhower Matrix</h2>
+      <p class="muted">Organize tasks by Urgency & Importance</p>
+    </div>
+
+    <div class="matrix-controls">
+      <div class="filter-group">
+        <button class="filter-btn active" data-filter="all">All Tasks</button>
+        <button class="filter-btn" data-filter="today">Today's Tasks</button>
+        <button class="filter-btn" data-filter="week">This Week</button>
+        <button class="filter-btn" data-filter="upcoming">Upcoming</button>
+      </div>
+      <div class="hint">Drag tasks between quadrants to update their priority</div>
+    </div>
+  </div>
+
+  <div class="matrix-grid" id="matrixGrid" aria-live="polite">
+
+    <!-- Q1 -->
+    <section class="matrix-quadrant q1" data-q="q1" aria-label="Do First">
+      <header class="quadrant-header">🔥 Do First<br><span class="sub">Urgent & Important</span></header>
+      <div class="quadrant-body" data-accept="q1"></div>
+    </section>
+
+    <!-- Q2 -->
+    <section class="matrix-quadrant q2" data-q="q2" aria-label="Schedule">
+      <header class="quadrant-header">🧭 Schedule<br><span class="sub">Not Urgent but Important</span></header>
+      <div class="quadrant-body" data-accept="q2"></div>
+    </section>
+
+    <!-- Q3 -->
+    <section class="matrix-quadrant q3" data-q="q3" aria-label="Delegate">
+      <header class="quadrant-header">📤 Delegate<br><span class="sub">Urgent but Not Important</span></header>
+      <div class="quadrant-body" data-accept="q3"></div>
+    </section>
+
+    <!-- Q4 -->
+    <section class="matrix-quadrant q4" data-q="q4" aria-label="Later">
+      <header class="quadrant-header">🌴 Eliminate / Later<br><span class="sub">Not Urgent & Not Important</span></header>
+      <div class="quadrant-body" data-accept="q4"></div>
+    </section>
+
+  </div>
+</section>
+
+<div id="matrixToast" class="matrix-toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ============================
+   Eisenhower Matrix Logic
+   ============================ */
+
+const quadrantMap = {
+  q1: { urgency: 'high', importance: 'high' },
+  q2: { urgency: 'low',  importance: 'high' },
+  q3: { urgency: 'high', importance: 'low' },
+  q4: { urgency: 'low',  importance: 'low' }
+};
+
+function esc(s) {
+  return (s === null || s === undefined)
+    ? ''
+    : String(s).replace(/[&<>"']/g, c => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[c]);
+}
+
+/* Render a single task card */
+function makeTaskCard(task) {
+  const card = document.createElement('div');
+  card.className = 'task-card';
+  card.draggable = true;
+  card.dataset.id = task.id;
+  card.dataset.urgency = task.urgency || 'low';
+  card.dataset.importance = task.importance || 'low';
+
+  card.innerHTML = `
+    <div class="card-head">
+      <div class="title">${esc(task.title)}</div>
+      <div class="meta-right"><span class="points">${task.points || 0} pts</span></div>
+    </div>
+    <div class="desc">${esc(task.description || '')}</div>
+    <div class="card-foot">
+      <div class="tags">
+        <span class="tag urgency ${task.urgency}">${esc(task.urgency)}</span>
+        <span class="tag importance ${task.importance}">${esc(task.importance)}</span>
+      </div>
+      <div class="actions">
+        <button class="small-complete" title="Complete">✔</button>
+        <button class="small-delete" title="Delete">🗑</button>
+      </div>
+    </div>
+  `;
+
+  // --- Complete button ---
+  card.querySelector('.small-complete').addEventListener('click', async (ev) => {
+    ev.stopPropagation();
+    try {
+      const res = await secureFetch(`/tasks/${task.id}/complete`, { method: 'POST' });
+      if (res.ok) {
+        showToast('Task completed', 'success');
+        await loadAndRender(currentFilter);
+      } else {
+        showToast(res.data?.error || 'Could not complete task', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Network error while completing task', 'error');
+    }
+  });
+
+  // --- Delete button ---
+  card.querySelector('.small-delete').addEventListener('click', async (ev) => {
+    ev.stopPropagation();
+    if (!confirm('Delete this task?')) return;
+    try {
+      const res = await secureFetch(`/tasks/${task.id}/delete`, { method: 'DELETE' });
+      if (res.ok) {
+        showToast('Task deleted', 'success');
+        await loadAndRender(currentFilter);
+      } else {
+        showToast(res.data?.error || 'Could not delete task', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Network error while deleting task', 'error');
+    }
+  });
+
+  // --- Drag behavior ---
+  card.addEventListener('dragstart', (e) => {
+    card.classList.add('dragging');
+    e.dataTransfer.setData('text/plain', task.id.toString());
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  card.addEventListener('dragend', () => card.classList.remove('dragging'));
+
+  return card;
+}
+
+/* Render tasks into quadrants */
+function renderIntoQuadrants(tasks) {
+  document.querySelectorAll('.quadrant-body').forEach(b => b.innerHTML = '');
+  tasks.forEach(task => {
+    const urgent = task.urgency === 'high' || task.urgency === 'critical';
+    const important = task.importance === 'high';
+    let q = 'q4';
+    if (urgent && important) q = 'q1';
+    else if (!urgent && important) q = 'q2';
+    else if (urgent && !important) q = 'q3';
+    const body = document.querySelector(`.matrix-quadrant[data-q="${q}"] .quadrant-body`);
+    if (body) body.appendChild(makeTaskCard(task));
+  });
+  attachQuadrantDropHandlers();
+}
+
+/* Drag/drop quadrant handlers */
+function attachQuadrantDropHandlers() {
+  document.querySelectorAll('.quadrant-body').forEach(body => {
+    body.addEventListener('dragover', e => {
+      e.preventDefault();
+      body.classList.add('highlight');
+      e.dataTransfer.dropEffect = 'move';
+    });
+    body.addEventListener('dragleave', () => body.classList.remove('highlight'));
+    body.addEventListener('drop', async e => {
+      e.preventDefault();
+      body.classList.remove('highlight');
+      const taskId = e.dataTransfer.getData('text/plain');
+      if (!taskId) return;
+      const q = body.closest('.matrix-quadrant')?.dataset.q;
+      const attrs = quadrantMap[q] || quadrantMap['q4'];
+
+      try {
+        const res = await secureFetch(`/matrix/tasks/${taskId}/move`, {
+          method: 'POST',
+          body: JSON.stringify(attrs)
+        });
+        if (res.ok) {
+          showToast('Task moved', 'success');
+          await loadAndRender(currentFilter);
+        } else {
+          showToast(res.data?.error || 'Could not save move', 'error');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast('Network error saving move', 'error');
+      }
+    });
+  });
+}
+
+/* Load tasks from backend */
+let currentFilter = 'all';
+async function loadAndRender(filter = 'all') {
+  currentFilter = filter;
+  const url = `/matrix/tasks?filter=${encodeURIComponent(filter)}`;
+  try {
+    const res = await secureFetch(url, { method: 'GET' });
+    if (!res.ok) {
+      showToast(res.data?.error || 'Could not load tasks', 'error');
+      return;
+    }
+    const data = res.data || await res.json().catch(() => ({}));
+    renderIntoQuadrants(data.tasks || []);
+  } catch (err) {
+    console.error(err);
+    showToast('Network error while loading tasks', 'error');
+  }
+}
+
+/* Init */
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      await loadAndRender(btn.dataset.filter || 'all');
+    });
+  });
+  loadAndRender('all');
+});
+</script>
+{% endblock %}

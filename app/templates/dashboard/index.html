@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block content %}
+
+<section class="dashboard">
+
+  <!-- 👋 User Stats Section -->
+  <div class="panel stats-panel">
+    <div class="panel-header gradient-header">
+      <h3>Welcome back, {{ user.name or 'User' }} </h3>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-box">
+        <span class="stat-label">Total Tasks</span>
+        <span class="stat-value">{{ stats.total_tasks }}</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Completed</span>
+        <span class="stat-value success">{{ stats.completed_tasks }}</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Pending</span>
+        <span class="stat-value warning">{{ stats.pending_tasks }}</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-label">Critical</span>
+        <span class="stat-value danger">{{ stats.critical_tasks }}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 💰 Total Rewards Panel -->
+  <div class="panel rewards-panel premium-gradient">
+    <div class="panel-header">
+      <h3>💎 Total Rewards Earned</h3>
+    </div>
+    <div class="rewards-content center">
+      <p class="reward-amount">{{ total_rewards }}</p>
+      <p class="muted">Points earned from completed tasks</p>
+    </div>
+  </div>
+
+  <!-- 🕒 Recent Tasks Section -->
+  <div class="panel recent-tasks-panel">
+    <div class="panel-header">
+      <h3>Recent Tasks</h3>
+    </div>
+
+    {% if recent_tasks %}
+    <div class="table-container">
+      <table class="tasks-table premium-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Description</th>
+            <th>Urgency</th>
+            <th>Importance</th>
+            <th>Status</th>
+            <th>Due Date</th>
+            <th>Reward</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for task in recent_tasks %}
+          <tr class="{% if task.completed %}row-completed{% else %}row-pending{% endif %}">
+            <td>{{ task.title }}</td>
+            <td>{{ task.description }}</td>
+            <td>{{ task.urgency }}</td>
+            <td>{{ task.importance or '-' }}</td>
+            <td class="center">
+              {% if task.completed %}
+                <span class="badge success">✅ Done</span>
+              {% else %}
+                <span class="badge warning">⏳ Pending</span>
+              {% endif %}
+            </td>
+            <td class="center">{{ task.due_date.strftime('%Y-%m-%d') if task.due_date else '-' }}</td>
+            <td class="center">{{ task.reward or '-' }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+      <p class="empty">No recent tasks found.</p>
+    {% endif %}
+  </div>
+
+</section>
+
+<!-- 🔽 Dropdown Script -->
+<script>
+  document.addEventListener('click', function(e) {
+    const dd = document.querySelector('.profile-dropdown');
+    if (!dd) return;
+    if (!dd.contains(e.target)) dd.classList.remove('open');
+  });
+  document.querySelectorAll('.profile-btn').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const parent = btn.closest('.profile-dropdown');
+      if (parent) parent.classList.toggle('open');
+    });
+  });
+</script>
+
+{% endblock %}
